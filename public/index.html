@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReflectAI — NHAI Retroreflectivity Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --c1:#ff6b35;--c2:#f7c948;--c3:#4ecdc4;--c4:#a855f7;--c5:#3b82f6;--c6:#10b981;
+  --bg:#f0f4ff;--surface:#ffffff;--surface2:#f4f7ff;
+  --border:#e2e8f0;--text:#1a202c;--muted:#64748b;
+}
+body.dark {
+  --bg:#0a0e1a;--surface:#111827;--surface2:#1f2937;
+  --border:#2d3748;--text:#f0f4ff;--muted:#94a3b8;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-height:100vh;transition:background .4s,color .4s;overflow-x:hidden}
+.bg-blobs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.15;animation:bfloat 14s ease-in-out infinite}
+body.dark .blob{opacity:.22}
+.b1{width:520px;height:520px;background:var(--c1);top:-120px;left:-100px;animation-delay:0s}
+.b2{width:420px;height:420px;background:var(--c4);top:25%;right:-100px;animation-delay:4s}
+.b3{width:460px;height:460px;background:var(--c3);bottom:-120px;left:28%;animation-delay:8s}
+.b4{width:320px;height:320px;background:var(--c2);bottom:15%;right:15%;animation-delay:12s}
+@keyframes bfloat{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(25px,-25px) scale(1.06)}66%{transform:translate(-18px,18px) scale(0.94)}}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+/* HEADER */
+header{padding:20px 0;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(90deg,var(--c1),var(--c2),var(--c3),var(--c4),var(--c5)) border-box}
+.logo{display:flex;align-items:center;gap:14px}
+.logo-icon{width:50px;height:50px;background:linear-gradient(135deg,var(--c1),var(--c2));border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 6px 22px rgba(255,107,53,.4);animation:lpulse 3s ease-in-out infinite}
+@keyframes lpulse{0%,100%{box-shadow:0 6px 22px rgba(255,107,53,.4)}50%{box-shadow:0 6px 32px rgba(247,201,72,.6)}}
+.logo h1{font-family:'Orbitron',monospace;font-size:22px;font-weight:900;background:linear-gradient(135deg,var(--c1),var(--c2),var(--c3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:1px}
+.logo span{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+.hdr-right{display:flex;align-items:center;gap:16px}
+
+/* THEME BUTTON */
+.theme-btn{width:40px;height:40px;border-radius:50%;border:2px solid var(--border);background:var(--surface);font-size:18px;cursor:pointer;transition:all .3s;display:flex;align-items:center;justify-content:center}
+.theme-btn:hover{border-color:var(--c4);transform:rotate(22deg)}
+
+/* CONDITION DETECTION */
+.cond-detect{display:none;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(78,205,196,.1),rgba(59,130,246,.1));border:2px solid rgba(78,205,196,.35);margin-bottom:12px;font-size:12px;font-weight:700;font-family:'Orbitron',monospace;color:var(--c3);animation:fadeIn .4s}
+.cond-detect.show{display:flex}
+.cond-detect.done{background:linear-gradient(135deg,rgba(16,185,129,.1),rgba(78,205,196,.1));border-color:rgba(16,185,129,.4);color:var(--c6)}
+.cond-detect.err{background:rgba(239,68,68,.07);border-color:rgba(239,68,68,.3);color:#ef4444}
+.detect-spin{width:16px;height:16px;border-radius:50%;border:2.5px solid transparent;border-top-color:currentColor;animation:spin .7s linear infinite;flex-shrink:0}
+.cond-detect.done .detect-spin,.cond-detect.err .detect-spin{display:none}
+.cond-reason{font-size:10px;color:var(--muted);margin-top:4px;font-family:'Nunito',sans-serif;font-weight:600}
+.cond-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:800;background:rgba(16,185,129,.15);color:var(--c6);border:1px solid rgba(16,185,129,.3);margin-left:auto;font-family:'Orbitron',monospace;letter-spacing:.5px}
+
+/* HERO */
+.hero{padding:46px 0 32px;text-align:center}
+.hero-tag{display:inline-flex;align-items:center;gap:8px;padding:7px 18px;border-radius:30px;background:linear-gradient(135deg,rgba(255,107,53,.12),rgba(247,201,72,.12));border:1px solid rgba(255,107,53,.35);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--c1);margin-bottom:18px}
+.hero h2{font-family:'Orbitron',monospace;font-size:clamp(26px,4.5vw,48px);font-weight:900;line-height:1.18;letter-spacing:-1px;margin-bottom:14px}
+.g1{background:linear-gradient(135deg,var(--c1),var(--c2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.g2{background:linear-gradient(135deg,var(--c3),var(--c5));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:var(--muted);font-size:15px;max-width:520px;margin:0 auto;line-height:1.7}
+.pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.pill{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;border:2px solid;cursor:default;transition:transform .2s}
+.pill:hover{transform:translateY(-3px)}
+.p1{color:var(--c1);border-color:var(--c1);background:rgba(255,107,53,.08)}
+.p2{color:var(--c2);border-color:var(--c2);background:rgba(247,201,72,.08)}
+.p3{color:var(--c3);border-color:var(--c3);background:rgba(78,205,196,.08)}
+.p4{color:var(--c4);border-color:var(--c4);background:rgba(168,85,247,.08)}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+/* MAIN GRID */
+.main-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-bottom:28px}
+@media(max-width:720px){.main-grid{grid-template-columns:1fr}}
+
+/* PANEL */
+.panel{background:var(--surface);border:2px solid var(--border);border-radius:20px;padding:26px;transition:background .4s,border-color .4s;position:relative;overflow:hidden}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;border-radius:20px 20px 0 0}
+.po::before{background:linear-gradient(90deg,var(--c1),var(--c2))}
+.pt::before{background:linear-gradient(90deg,var(--c3),var(--c5))}
+.pp::before{background:linear-gradient(90deg,var(--c4),var(--c5))}
+.pn::before{background:linear-gradient(90deg,var(--c2),var(--c3))}
+
+.ptitle{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:18px;display:flex;align-items:center;gap:8px;font-family:'Orbitron',monospace}
+.tdot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* DROPZONE */
+.dz{border:2.5px dashed var(--border);border-radius:16px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .3s;position:relative;background:var(--surface2)}
+.dz:hover,.dz.over{border-color:var(--c3);background:rgba(78,205,196,.07);box-shadow:0 0 30px rgba(78,205,196,.15)}
+.dz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:46px;margin-bottom:12px;animation:bounce 2.2s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.dz h3{font-size:16px;font-weight:800;margin-bottom:6px}
+.dz p{font-size:13px;color:var(--muted)}
+#prev-box{display:none;margin-top:14px}
+#prev-box img{width:100%;border-radius:12px;border:2px solid var(--border);max-height:220px;object-fit:cover}
+.prev-meta{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--muted);font-family:'Orbitron',monospace}
+
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cs{background:var(--surface2);border:2px solid var(--border);color:var(--text);padding:10px 12px;border-radius:10px;font-size:13px;font-family:'Nunito',sans-serif;font-weight:700;cursor:pointer;transition:border-color .2s;width:100%}
+.cs:focus{outline:none;border-color:var(--c3)}
+
+/* ANALYZE BTN */
+.abtn{width:100%;margin-top:18px;padding:16px;background:linear-gradient(135deg,var(--c1),var(--c2),var(--c3));background-size:200% 200%;border:none;border-radius:14px;color:white;font-family:'Orbitron',monospace;font-size:13px;font-weight:700;cursor:pointer;letter-spacing:1.5px;text-transform:uppercase;transition:all .3s;box-shadow:0 6px 22px rgba(255,107,53,.35);animation:gs 4s ease infinite}
+@keyframes gs{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.abtn:hover:not(:disabled){transform:translateY(-3px);box-shadow:0 10px 30px rgba(255,107,53,.5)}
+.abtn:disabled{opacity:.45;cursor:not-allowed;transform:none;animation:none}
+
+/* LOADING */
+.lstate{display:none}
+.lstate.on{display:block}
+.swrap{display:flex;align-items:center;justify-content:center;padding:22px 0 18px}
+.sanim{width:88px;height:88px;position:relative;margin-right:22px;flex-shrink:0}
+.sr{position:absolute;border-radius:50%;border:3px solid transparent;animation:spin 1s linear infinite}
+.sr1{inset:0;border-top-color:var(--c1);border-right-color:rgba(255,107,53,.25)}
+.sr2{inset:13px;border-top-color:var(--c3);animation-duration:.72s;animation-direction:reverse}
+.sr3{inset:26px;border-top-color:var(--c4);animation-duration:.48s}
+.sc{position:absolute;inset:38px;border-radius:50%;background:linear-gradient(135deg,var(--c1),var(--c4));opacity:.6;animation:pulse2 1s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse2{0%,100%{opacity:.6;transform:scale(1)}50%{opacity:1;transform:scale(1.25)}}
+.lsteps{display:flex;flex-direction:column;gap:7px}
+.lstep{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);font-family:'Orbitron',monospace;transition:color .3s}
+.lstep.done{color:var(--c6)}.lstep.act{color:var(--text)}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--border);flex-shrink:0;transition:background .3s}
+.lstep.done .sdot{background:var(--c6)}.lstep.act .sdot{background:var(--c1);animation:pulse2 1s infinite}
+
+/* RESULTS */
+#res-panel{display:none}
+.score-wrap{text-align:center;padding:22px 0 18px;border-bottom:2px solid var(--border);margin-bottom:18px}
+.sring{width:128px;height:128px;margin:0 auto 14px;position:relative}
+.sring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.sring .tr{fill:none;stroke:var(--border);stroke-width:10}
+.sring .fi{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1.5s cubic-bezier(.4,0,.2,1)}
+.sval{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.snum{font-family:'Orbitron',monospace;font-size:27px;font-weight:900;line-height:1}
+.sunit{font-size:9px;color:var(--muted);margin-top:3px;font-family:'Orbitron',monospace}
+.cbadge{display:inline-flex;align-items:center;gap:7px;padding:7px 18px;border-radius:30px;font-size:13px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;font-family:'Orbitron',monospace;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.bpass{background:linear-gradient(135deg,#10b981,#059669);color:white}
+.bfail{background:linear-gradient(135deg,#ef4444,#dc2626);color:white}
+.bwarn{background:linear-gradient(135deg,var(--c2),var(--c1));color:white}
+
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.mcard{border-radius:14px;padding:13px;border:2px solid transparent;position:relative;overflow:hidden}
+.mcard::before{content:'';position:absolute;inset:0;border-radius:12px;background:var(--surface2);z-index:0}
+.mcard>*{position:relative;z-index:1}
+.mlabel{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;font-family:'Orbitron',monospace;margin-bottom:5px}
+.mval{font-size:21px;font-weight:900;font-family:'Orbitron',monospace}
+.msub{font-size:11px;color:var(--muted);margin-top:2px}
+
+.dlist{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.ditem{background:var(--surface2);border:2px solid var(--border);border-radius:12px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;transition:border-color .2s}
+.ditem:hover{border-color:var(--c3)}
+.dleft{display:flex;align-items:center;gap:10px}
+.dicon{font-size:20px}.dname{font-size:14px;font-weight:800}.dtype{font-size:11px;color:var(--muted);font-family:'Orbitron',monospace}
+.dscore{font-family:'Orbitron',monospace;font-size:13px;font-weight:700;text-align:right}
+.dstatus{font-size:10px;font-family:'Orbitron',monospace;text-align:right;letter-spacing:1px}
+
+.aibox{background:linear-gradient(135deg,rgba(168,85,247,.08),rgba(59,130,246,.08));border:2px solid rgba(168,85,247,.25);border-radius:14px;padding:15px;margin-bottom:18px;font-size:13px;line-height:1.7;color:var(--text)}
+.aihdr{display:flex;align-items:center;gap:7px;margin-bottom:9px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;background:linear-gradient(135deg,var(--c4),var(--c5));-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-family:'Orbitron',monospace}
+
+.rlist{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.ritem{display:flex;gap:11px;align-items:flex-start;font-size:13px;line-height:1.5;color:var(--text)}
+.rnum{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;margin-top:1px;font-family:'Orbitron',monospace;color:white}
+
+.rpbtn{width:100%;padding:14px;background:linear-gradient(135deg,rgba(168,85,247,.1),rgba(59,130,246,.1));border:2px solid var(--c4);border-radius:14px;font-family:'Orbitron',monospace;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:1.5px;text-transform:uppercase;transition:all .3s;color:var(--c4)}
+.rpbtn:hover{background:linear-gradient(135deg,var(--c4),var(--c5));color:white;border-color:transparent;box-shadow:0 8px 22px rgba(168,85,247,.35);transform:translateY(-2px)}
+
+/* PLACEHOLDER */
+#ph-panel{text-align:center;padding:54px 28px;border-style:dashed!important}
+
+/* HOW */
+.how-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+@media(max-width:720px){.how-grid{grid-template-columns:1fr 1fr}}
+.hcard{background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:20px 14px;text-align:center;transition:transform .3s,border-color .3s}
+.hcard:hover{transform:translateY(-6px)}
+.hcard:nth-child(1):hover{border-color:var(--c1)}.hcard:nth-child(2):hover{border-color:var(--c2)}
+.hcard:nth-child(3):hover{border-color:var(--c3)}.hcard:nth-child(4):hover{border-color:var(--c4)}
+.hnum{width:36px;height:36px;border-radius:10px;margin:0 auto 11px;display:flex;align-items:center;justify-content:center;font-family:'Orbitron',monospace;font-weight:900;font-size:16px;color:white}
+.htitle{font-size:14px;font-weight:800;margin-bottom:5px}
+.hdesc{font-size:12px;color:var(--muted);line-height:1.5}
+
+footer{border-top:2px solid var(--border);padding:20px 0;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);flex-wrap:wrap;gap:10px;font-family:'Orbitron',monospace}
+
+/* toast */
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);padding:12px 26px;border-radius:30px;font-weight:800;font-family:'Nunito',sans-serif;font-size:14px;z-index:9999;opacity:0;transition:all .4s cubic-bezier(.34,1.56,.64,1);box-shadow:0 8px 24px rgba(0,0,0,.2);color:white;pointer-events:none}
+
+/* SERVER STATUS BAR */
+.srv-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;border:2px solid;font-size:11px;font-weight:800;font-family:'Orbitron',monospace;letter-spacing:.5px;margin-bottom:22px;animation:fadeIn .5s}
+.srv-ok{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.35);color:var(--c6)}
+.srv-err{background:rgba(239,68,68,.07);border-color:rgba(239,68,68,.3);color:#ef4444}
+.srv-spin{width:12px;height:12px;border-radius:50%;border:2px solid transparent;border-top-color:currentColor;animation:spin .7s linear infinite;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<div class="bg-blobs">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="blob b3"></div><div class="blob b4"></div>
+</div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🔆</div>
+      <div>
+        <h1>ReflectAI</h1>
+        <span>NHAI Retroreflectivity Analyzer</span>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <button class="theme-btn" id="theme-btn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag">🏆 NHAI 6th Innovation Hackathon 2026</div>
+    <h2><span class="g1">Retroreflectivity</span><br><span class="g2">AI Analysis System</span></h2>
+    <p>Upload road images — AI detects signs, markings & studs, measures retroreflectivity instantly against IRC 67 & IRC 35 standards.</p>
+    <div class="pills">
+      <span class="pill p1">IRC 67 Traffic Signs</span>
+      <span class="pill p2">IRC 35 Road Markings</span>
+      <span class="pill p3">AI / ML Powered</span>
+      <span class="pill p4">Vehicle · Drone Ready</span>
+    </div>
+  </div>
+
+  <!-- SERVER STATUS BAR -->
+  <div class="srv-bar srv-ok" id="srv-bar">
+    <div class="srv-spin" id="srv-spin"></div>
+    <span id="srv-msg">Connecting to ReflectAI server…</span>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div id="main-content">
+
+    <div class="main-grid">
+
+      <!-- LEFT: UPLOAD -->
+      <div>
+        <div class="panel po">
+          <div class="ptitle"><span class="tdot" style="background:var(--c1)"></span>Upload Road Image</div>
+
+          <div class="dz" id="dz">
+            <input type="file" id="fi" accept="image/*">
+            <div class="dz-icon">📸</div>
+            <h3>Drop image here</h3>
+            <p>Dashcam frame · Drone photo · Sign closeup<br>JPG · PNG · WEBP</p>
+          </div>
+
+          <div id="prev-box">
+            <img id="prev-img" src="" alt="Preview">
+            <div class="prev-meta"><span id="fname">—</span><span id="fsize">—</span></div>
+          </div>
+
+          <div class="ptitle" style="margin-top:22px"><span class="tdot" style="background:var(--c2)"></span>Capture Conditions <span style="font-size:9px;color:var(--muted);margin-left:4px;font-family:'Nunito',sans-serif;text-transform:none;letter-spacing:0">(auto-detected from image)</span></div>
+
+          <!-- AUTO DETECT STATUS -->
+          <div class="cond-detect" id="cond-detect">
+            <div class="detect-spin"></div>
+            <span id="cond-msg">Analysing image conditions…</span>
+            <span class="cond-badge" id="cond-conf" style="display:none"></span>
+          </div>
+          <div id="cond-reason" class="cond-reason" style="display:none;padding:0 2px 10px;"></div>
+
+          <div class="cg">
+            <select class="cs" id="lc"><option value="day">☀️ Daytime</option><option value="night">🌙 Night</option><option value="dusk">🌆 Dusk/Dawn</option></select>
+            <select class="cs" id="wc"><option value="dry">🌤️ Dry</option><option value="wet">🌧️ Wet/Rain</option><option value="fog">🌫️ Foggy</option></select>
+            <select class="cs" id="ls"><option value="none">🚫 No Street Light</option><option value="partial">💡 Partial Lighting</option><option value="full">🔦 Full Street Light</option></select>
+            <select class="cs" id="rt"><option value="expressway">🛣️ Expressway (8-lane)</option><option value="h6">🛤️ Highway (6-lane)</option><option value="h4">🛤️ Highway (4-lane)</option><option value="h2">🛤️ Highway (2-lane)</option></select>
+          </div>
+
+          <button class="abtn" id="abtn" disabled onclick="startAnalysis()">🔍 &nbsp;Analyze Retroreflectivity</button>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div>
+        <!-- LOADING -->
+        <div class="panel pt lstate" id="lpanel">
+          <div class="ptitle"><span class="tdot" style="background:var(--c3)"></span>Running AI Analysis</div>
+          <div class="swrap">
+            <div class="sanim">
+              <div class="sr sr1"></div><div class="sr sr2"></div><div class="sr sr3"></div>
+              <div class="sc"></div>
+            </div>
+            <div class="lsteps" id="lsteps">
+              <div class="lstep" data-s="0"><div class="sdot"></div>Preprocessing image...</div>
+              <div class="lstep" data-s="1"><div class="sdot"></div>Detecting elements...</div>
+              <div class="lstep" data-s="2"><div class="sdot"></div>Measuring luminance...</div>
+              <div class="lstep" data-s="3"><div class="sdot"></div>AI reflectivity model...</div>
+              <div class="lstep" data-s="4"><div class="sdot"></div>IRC 67/35 compliance...</div>
+              <div class="lstep" data-s="5"><div class="sdot"></div>Generating report...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RESULTS -->
+        <div class="panel pp" id="res-panel">
+          <div class="ptitle"><span class="tdot" style="background:var(--c4)"></span>Analysis Results</div>
+          <div class="src-badge" id="res-source-badge"></div>
+          <!-- data source banner -->
+          <div id="res-source-badge" style="display:none;align-items:flex-start;gap:8px;padding:9px 13px;border-radius:10px;border:2px solid;font-size:11.5px;font-weight:700;margin-bottom:14px;line-height:1.5;font-family:'Nunito',sans-serif"></div>
+          <div class="score-wrap">
+            <div class="sring">
+              <svg viewBox="0 0 128 128">
+                <circle class="tr" cx="64" cy="64" r="54"/>
+                <circle class="fi" id="sfi" cx="64" cy="64" r="54" stroke-dasharray="339" stroke-dashoffset="339"/>
+              </svg>
+              <div class="sval"><div class="snum" id="snum">—</div><div class="sunit">mcd/lx/m²</div></div>
+            </div>
+            <div id="cbadge"></div>
+          </div>
+          <div class="mgrid" id="mgrid"></div>
+          <div class="ptitle"><span class="tdot" style="background:var(--c2)"></span>Detected Elements</div>
+          <div class="dlist" id="dlist"></div>
+          <div class="aibox"><div class="aihdr">🤖 AI Technical Assessment</div><div id="aitext"></div></div>
+          <div class="ptitle"><span class="tdot" style="background:var(--c6)"></span>Recommendations</div>
+          <div class="rlist" id="rlist"></div>
+          <button class="rpbtn" onclick="genReport()">📄 &nbsp;Download Full PDF Report</button>
+        </div>
+
+        <!-- PLACEHOLDER -->
+        <div class="panel pn" id="ph-panel">
+          <div style="font-size:54px;margin-bottom:14px;animation:bounce 2.2s ease-in-out infinite">🛣️</div>
+          <div style="font-size:16px;font-weight:800;margin-bottom:8px;font-family:'Orbitron',monospace;background:linear-gradient(135deg,var(--c3),var(--c5));-webkit-background-clip:text;-webkit-text-fill-color:transparent">Ready to Analyze</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.7">Upload a road image on the left<br>to begin retroreflectivity analysis</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOW IT WORKS -->
+    <div style="margin-bottom:30px">
+      <div class="ptitle" style="justify-content:center;font-size:13px"><span class="tdot" style="background:var(--c4)"></span>How It Works<span class="tdot" style="background:var(--c4)"></span></div>
+      <div class="how-grid">
+        <div class="hcard"><div class="hnum" style="background:linear-gradient(135deg,var(--c1),var(--c2))">1</div><div class="htitle">Upload Image</div><div class="hdesc">Dashcam frame, drone photo or sign closeup from day/night conditions</div></div>
+        <div class="hcard"><div class="hnum" style="background:linear-gradient(135deg,var(--c2),var(--c3))">2</div><div class="htitle">AI Detection</div><div class="hdesc">Computer vision detects signs, markings, road studs & delineators</div></div>
+        <div class="hcard"><div class="hnum" style="background:linear-gradient(135deg,var(--c3),var(--c5))">3</div><div class="htitle">Score Calc</div><div class="hdesc">AI estimates retroreflectivity in mcd/lx/m² using luminance analysis</div></div>
+        <div class="hcard"><div class="hnum" style="background:linear-gradient(135deg,var(--c5),var(--c4))">4</div><div class="htitle">IRC Report</div><div class="hdesc">PASS/FAIL vs IRC 67 & IRC 35 with maintenance recommendations</div></div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+
+  <footer>
+    <span>ReflectAI — NHAI 6th Innovation Hackathon 2026</span>
+    <span>IRC 67 · IRC 35 · MoRTH · AI/ML Powered</span>
+  </footer>
+
+</div><!-- /wrap -->
+
+<script>
+// ── SERVER STATUS CHECK ──
+async function checkServer(){
+  const bar=document.getElementById('srv-bar');
+  const msg=document.getElementById('srv-msg');
+  const spin=document.getElementById('srv-spin');
+  try{
+    const r=await fetch('/api/status');
+    const d=await r.json();
+    spin.style.display='none';
+    if(d.ok){
+      bar.className='srv-bar srv-ok';
+      msg.textContent='🟢 Server online — AI analysis ready (API key secured in backend)';
+    } else {
+      bar.className='srv-bar srv-err';
+      msg.textContent='⚠️ Server running but API key missing — edit .env and restart server';
+    }
+  } catch(e){
+    spin.style.display='none';
+    bar.className='srv-bar srv-err';
+    msg.textContent='🔴 Cannot reach server — make sure you ran: node server.js';
+  }
+}
+checkServer();
+
+
+function toast(msg,bg){
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;t.style.background=bg;
+  document.body.appendChild(t);
+  requestAnimationFrame(()=>{t.style.opacity='1';t.style.transform='translateX(-50%) translateY(0)'});
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(20px)';setTimeout(()=>t.remove(),400)},2800);
+}
+
+// ── THEME ──
+let dark=false;
+function toggleTheme(){dark=!dark;document.body.classList.toggle('dark',dark);document.getElementById('theme-btn').textContent=dark?'☀️':'🌙';}
+
+// ── FILE ──
+let uFile=null,aResult=null;
+const dz=document.getElementById('dz'),fi=document.getElementById('fi');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))hFile(f)});
+fi.addEventListener('change',e=>{if(e.target.files[0])hFile(e.target.files[0])});
+function hFile(f){
+  uFile=f;
+  const r=new FileReader();
+  r.onload=e=>{
+    document.getElementById('prev-img').src=e.target.result;
+    document.getElementById('prev-box').style.display='block';
+    document.getElementById('fname').textContent=f.name.slice(0,22);
+    document.getElementById('fsize').textContent=(f.size/1024).toFixed(1)+' KB';
+    document.getElementById('abtn').disabled=true;
+    // kick off auto-detect
+    autoDetectConditions(e.target.result.split(',')[1], f.type);
+  };
+  r.readAsDataURL(f);
+}
+
+// ── LOCAL HEURISTIC DETECTOR (canvas pixel analysis — no API needed) ──
+function localDetect(imgEl){
+  const canvas=document.createElement('canvas');
+  const W=160,H=120;canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(imgEl,0,0,W,H);
+  const d=ctx.getImageData(0,0,W,H).data;
+  let sumBright=0,brightPx=0,warmPx=0,greyPx=0,bluePx=0,totalPx=0;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    const bright=(0.299*r+0.587*g+0.114*b);
+    sumBright+=bright;totalPx++;
+    if(bright>200)brightPx++;
+    // warm tones = streetlights / headlights (orange/yellow)
+    if(r>160&&g>120&&b<90)warmPx++;
+    // grey/blue tones = fog or overcast
+    if(Math.abs(r-g)<18&&Math.abs(g-b)<18&&bright>60&&bright<160)greyPx++;
+    // blue sky hints
+    if(b>r+20&&b>g+10&&bright>80)bluePx++;
+  }
+  const avg=sumBright/totalPx;
+  const brightRatio=brightPx/totalPx;
+  const warmRatio=warmPx/totalPx;
+  const greyRatio=greyPx/totalPx;
+  const blueRatio=bluePx/totalPx;
+
+  // TIME OF DAY
+  let time_of_day='day';
+  if(avg<55)time_of_day='night';
+  else if(avg<95||(warmRatio>0.06&&avg<130))time_of_day='dusk';
+
+  // WEATHER
+  let weather='dry';
+  if(greyRatio>0.35&&avg<130)weather='fog';
+  else if(greyRatio>0.2&&blueRatio<0.05&&avg<100)weather='wet';
+
+  // STREET LIGHTING
+  let lighting='none';
+  if(time_of_day==='day'){lighting='full';}
+  else if(warmRatio>0.12||brightRatio>0.12)lighting='full';
+  else if(warmRatio>0.05||brightRatio>0.05)lighting='partial';
+
+  // ROAD TYPE — default h4; expressway if very wide bright road
+  let road_type='h4';
+  if(brightRatio>0.18&&avg>40)road_type='expressway';
+
+  const confidence=avg<20||avg>230?'LOW':'MEDIUM';
+  const todTxt={day:'Daytime',night:'Night-time',dusk:'Dusk/Dawn'};
+  const reasoning=`Local pixel analysis: avg brightness ${Math.round(avg)}/255 → ${todTxt[time_of_day]}, warm-light ratio ${(warmRatio*100).toFixed(1)}%.`;
+  return{time_of_day,weather,lighting,road_type,confidence,reasoning,source:'local'};
+}
+
+// ── AUTO-DETECT CONDITIONS ──
+async function autoDetectConditions(b64, mime){
+  const box=document.getElementById('cond-detect');
+  const msg=document.getElementById('cond-msg');
+  const conf=document.getElementById('cond-conf');
+  const reason=document.getElementById('cond-reason');
+
+  // Reset & show spinner
+  box.className='cond-detect show';
+  conf.style.display='none';
+  reason.style.display='none';
+  msg.textContent='Analysing image conditions…';
+
+  let c=null;
+  let apiOk=false;
+
+  try{
+    const resp=await fetch('/api/detect-conditions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({image_b64:b64,mime_type:mime})
+    });
+    const json=await resp.json();
+    if(!json.ok)throw new Error(json.error||'server error');
+    c=json.conditions;
+    apiOk=true;
+  }catch(e){/* fall through to local */}
+
+  // ── FALLBACK: local canvas analysis ──
+  if(!apiOk||!c){
+    const imgEl=document.getElementById('prev-img');
+    c=localDetect(imgEl);
+    c.source='local';
+  }
+
+  // Apply to dropdowns
+  document.getElementById('lc').value=c.time_of_day||'day';
+  document.getElementById('wc').value=c.weather||'dry';
+  document.getElementById('ls').value=c.lighting||'none';
+  document.getElementById('rt').value=c.road_type||'h4';
+
+  // Show status
+  const tod={day:'☀️ Daytime',night:'🌙 Night-time',dusk:'🌆 Dusk/Dawn'};
+  const wth={dry:'🌤️ Dry',wet:'🌧️ Wet/Rain',fog:'🌫️ Foggy'};
+  const lgt={none:'🚫 No Lighting',partial:'💡 Partial',full:'🔦 Full Light'};
+  const rdt={expressway:'🛣️ Expressway',h6:'6-Lane Hwy',h4:'4-Lane Hwy',h2:'2-Lane Hwy'};
+  msg.textContent=`${tod[c.time_of_day]||'☀️'} · ${wth[c.weather]||'🌤️'} · ${lgt[c.lighting]||'🚫'} · ${rdt[c.road_type]||'🛤️'}`;
+  const src=apiOk?'AI':'LOCAL';
+  conf.textContent=`${c.confidence||'MEDIUM'} · ${src}`;
+  conf.style.display='inline-flex';
+  const isHigh=c.confidence==='HIGH';
+  conf.style.background=isHigh?'rgba(16,185,129,.15)':'rgba(247,201,72,.15)';
+  conf.style.color=isHigh?'var(--c6)':'var(--c2)';
+  conf.style.borderColor=isHigh?'rgba(16,185,129,.35)':'rgba(247,201,72,.35)';
+  box.className='cond-detect show done';
+  if(c.reasoning){reason.textContent=(apiOk?'🤖 ':'📊 ')+c.reasoning;reason.style.display='block';}
+  toast(apiOk?'✅ AI conditions detected!':'✅ Conditions detected (local analysis)','var(--c6)');
+  document.getElementById('abtn').disabled=false;
+}
+
+// ── LOADING STEPS ──
+let si;
+function animSteps(cb){
+  const steps=document.querySelectorAll('.lstep');let cur=0;
+  steps.forEach(s=>{s.classList.remove('act','done')});
+  steps[0].classList.add('act');
+  si=setInterval(()=>{steps[cur].classList.remove('act');steps[cur].classList.add('done');cur++;if(cur<steps.length)steps[cur].classList.add('act');else{clearInterval(si);setTimeout(cb,400);}},660);
+}
+
+// ── ANALYSIS ──
+async function startAnalysis(){
+  if(!uFile)return;
+  document.getElementById('lpanel').classList.add('on');
+  document.getElementById('ph-panel').style.display='none';
+  document.getElementById('res-panel').style.display='none';
+  document.getElementById('abtn').disabled=true;
+  const b64=await toB64(uFile);
+  const lc=document.getElementById('lc').value,wc=document.getElementById('wc').value,ls=document.getElementById('ls').value,rt=document.getElementById('rt').value;
+  let done=false,result=null;
+  callAI(b64,uFile.type,lc,wc,ls,rt)
+    .then(r=>{r._source='AI';result=r;done=true})
+    .catch(()=>{result=pixelFallback(document.getElementById('prev-img'),lc,wc,ls,rt);done=true});
+  animSteps(()=>{const p=setInterval(()=>{if(done){clearInterval(p);showRes(result);}},200)});
+}
+function toB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});}
+
+async function callAI(b64,mime,lc,wc,ls,rt){
+  const resp=await fetch('/api/analyze',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({image_b64:b64,mime_type:mime,lc,wc,ls,rt})
+  });
+  const json=await resp.json();
+  if(!json.ok)throw new Error(json.error||'server error');
+  return json.result;
+}
+
+// ── PIXEL-BASED FALLBACK — derives scores from actual image data ──
+function pixelFallback(imgEl, lc, wc, ls, rt){
+  // ── Sample the image at 200×150 ──
+  const W=200,H=150;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');ctx.drawImage(imgEl,0,0,W,H);
+  const px=ctx.getImageData(0,0,W,H).data;
+
+  let sumL=0,brightPx=0,whitePx=0,colourPx=0,fadePx=0,totalPx=0;
+  let maxL=0,minL=255,contrastSum=0;
+  const lums=[];
+  for(let i=0;i<px.length;i+=4){
+    const r=px[i],g=px[i+1],b=px[i+2];
+    const L=Math.round(0.299*r+0.587*g+0.114*b);
+    lums.push(L);sumL+=L;totalPx++;
+    if(L>maxL)maxL=L;if(L<minL)minL=L;
+    if(L>210)brightPx++;                          // very bright pixels (retroreflective hits)
+    if(L>180&&Math.abs(r-g)<25&&Math.abs(g-b)<25)whitePx++;  // white/near-white
+    const sat=Math.max(r,g,b)-Math.min(r,g,b);
+    if(sat>60)colourPx++;                          // coloured pixels (signs, paint)
+    if(L>60&&L<140&&sat<30)fadePx++;               // grey/faded mid-tones
+  }
+  const avgL=sumL/totalPx;
+  const brightRatio=brightPx/totalPx;   // 0–1
+  const whiteRatio=whitePx/totalPx;
+  const colourRatio=colourPx/totalPx;
+  const fadeRatio=fadePx/totalPx;
+  const contrast=(maxL-minL)/255;        // 0–1, higher = more detail/reflectivity
+
+  // ── Derive luminance index (0–100) from image brightness & contrast ──
+  // Scale: avgL 0-255 maps to 0-100, boosted by contrast & bright spots
+  let lumIndex=Math.round((avgL/255)*100 * (1+contrast*0.4) * (1+brightRatio*1.5));
+  lumIndex=Math.min(lumIndex,100);
+
+  // ── Fading % — grey mid-tones = paint fading ──
+  let fadingPct=Math.round(fadeRatio*220);  // tuned scale
+  fadingPct=Math.min(Math.max(fadingPct,5),90);
+  if(wc==='wet')fadingPct=Math.min(fadingPct+12,90);
+
+  // ── Condition multipliers by time & weather ──
+  const timeMult={day:1.0,dusk:0.75,night:0.55}[lc]||1.0;
+  const wetMult={dry:1.0,wet:0.78,fog:0.65}[wc]||1.0;
+  const lightMult={none:0.70,partial:0.88,full:1.0}[ls]||1.0;
+  const combinedMult=timeMult*wetMult*lightMult;
+
+  // ── Base retroreflectivity from image luminance & contrast ──
+  // IRC range: 70–500 mcd/lx/m². Map lumIndex 0-100 → 50-480 mcd
+  const baseScore=Math.round((50 + lumIndex*4.3 + brightRatio*250 + contrast*120) * combinedMult);
+  const overall=Math.min(Math.max(baseScore,30),480);
+
+  // ── Compliance ──
+  const compliance=overall>=150?'COMPLIANT':overall>=80?'MARGINAL':'NON-COMPLIANT';
+
+  // ── Per-element scores (relative to overall) ──
+  const signMult=1+colourRatio*1.2;   // coloured pixels suggest sign presence
+  const markMult=1-fadeRatio*0.8;     // faded → lower marking score
+  const studMult=1+brightRatio*2.0;   // bright spots → studs/delineators
+
+  const signScore  =Math.min(Math.max(Math.round(overall*signMult*1.15),40),500);
+  const markScore  =Math.min(Math.max(Math.round(overall*markMult*0.90),30),400);
+  const studScore  =Math.min(Math.max(Math.round(overall*studMult*1.30),40),500);
+  const delinScore =Math.min(Math.max(Math.round(overall*0.95),40),480);
+
+  const sStatus=s=>s>=250?'PASS':s>=100?'MARGINAL':'FAIL';
+  const mStatus=s=>s>=150?'PASS':s>=80?'MARGINAL':'FAIL';
+  const stStatus=s=>s>=300?'PASS':s>=180?'MARGINAL':'FAIL';
+
+  const fadeTxt=fadingPct>55?'Heavy fading, surface degraded':fadingPct>30?'Moderate fading visible':'Surface in reasonable condition';
+  const brightTxt=brightRatio>0.1?'Strong retroreflective response':brightRatio>0.04?'Moderate reflectivity':'Weak retroreflectivity detected';
+  const visM=Math.round(overall*0.82);
+
+  // ── Conditions description for assessment text ──
+  const condTxt={day:'Daytime',dusk:'Dusk/Dawn',night:'Night-time'}[lc];
+  const wtxt={dry:'dry',wet:'wet/rainy',fog:'foggy'}[wc];
+  const assessment=`Pixel-based luminance analysis of this ${condTxt} (${wtxt}) image yields avg brightness ${Math.round(avgL)}/255 with contrast ratio ${(contrast*100).toFixed(0)}%. ${brightTxt}; fading estimation at ${fadingPct}%. Overall score ${overall} mcd/lx/m² ${compliance==='COMPLIANT'?'meets':'does not meet'} IRC 67/35 thresholds under current conditions — verify with calibrated retroreflectometer for official compliance.`;
+
+  const urgency=overall<80?'IMMEDIATE':overall<150?'WITHIN_3_MONTHS':'ROUTINE';
+  const recs=[];
+  if(fadingPct>40)recs.push('Repaint faded pavement markings — fading exceeds 40% degradation threshold');
+  if(markScore<150)recs.push('White lane markings below IRC 35 minimum (150 mcd/lx/m²) — repainting required');
+  if(studScore<300)recs.push('Road studs below MoRTH minimum (300 mcd/lx/m²) — replace retroreflective inserts');
+  if(signScore<70)recs.push('Traffic sign sheeting below IRC 67 Type I minimum (70 mcd/lx/m²) — replace sheeting');
+  if(lc==='night'&&overall<200)recs.push('Night-time visibility is inadequate — consider upgrading to Type III retroreflective sheeting');
+  while(recs.length<3)recs.push('Schedule periodic retroreflectivity measurements per ASTM E1710 / IRC SP 84');
+
+  return{
+    _source:'ESTIMATED',
+    overall_score:overall,
+    compliance_status:compliance,
+    elements_detected:[
+      {type:'road_sign',       name:'Traffic / Direction Sign',  estimated_score:signScore,  status:sStatus(signScore),  condition:signScore>250?'Good reflective sheeting':'Sheeting shows wear'},
+      {type:'pavement_marking',name:'White Pavement Markings',   estimated_score:markScore,  status:mStatus(markScore),  condition:fadeTxt},
+      {type:'road_stud',       name:'Retroreflective Road Stud', estimated_score:studScore,  status:stStatus(studScore), condition:brightTxt},
+      {type:'delineator',      name:'Edge / Lane Delineator',    estimated_score:delinScore, status:sStatus(delinScore), condition:'Estimated from image contrast'},
+    ],
+    overall_luminance_index:lumIndex,
+    fading_percentage:fadingPct,
+    visibility_distance_m:visM,
+    night_visibility:overall>=250?'GOOD':overall>=150?'ADEQUATE':'POOR',
+    ai_assessment:assessment,
+    recommendations:recs.slice(0,3),
+    maintenance_urgency:urgency
+  };
+}
+
+// ── SHOW RESULTS ──
+function showRes(d){
+  document.getElementById('lpanel').classList.remove('on');
+  document.getElementById('res-panel').style.display='block';
+  aResult=d;document.getElementById('abtn').disabled=false;
+
+  // ── Source badge ──
+  const srcBadge=document.getElementById('res-source-badge');
+  if(d._source==='ESTIMATED'){
+    srcBadge.style.display='flex';
+    srcBadge.innerHTML='📊 <b style="margin:0 4px">ESTIMATED</b> — pixel analysis (no AI API). Scores vary per image but verify with retroreflectometer.';
+    srcBadge.style.background='rgba(247,201,72,.12)';srcBadge.style.borderColor='rgba(247,201,72,.45)';srcBadge.style.color='#b45309';
+  } else {
+    srcBadge.style.display='flex';
+    srcBadge.innerHTML='🤖 <b style="margin:0 4px">AI ANALYSIS</b> — Claude vision model. Results based on actual image interpretation.';
+    srcBadge.style.background='rgba(16,185,129,.10)';srcBadge.style.borderColor='rgba(16,185,129,.4)';srcBadge.style.color='#065f46';
+  }
+  const score=d.overall_score,pct=Math.min(score/500,1),circ=339;
+  const col=d.compliance_status==='COMPLIANT'?'#10b981':d.compliance_status==='MARGINAL'?'#f7c948':'#ef4444';
+  const fi=document.getElementById('sfi');fi.style.stroke=col;
+  setTimeout(()=>{fi.style.strokeDashoffset=circ-circ*pct;},80);
+  const sn=document.getElementById('snum');sn.style.color=col;animN(sn,0,score,1200);
+  const cb=document.getElementById('cbadge');
+  const bc=d.compliance_status==='COMPLIANT'?'bpass':d.compliance_status==='MARGINAL'?'bwarn':'bfail';
+  const bi=d.compliance_status==='COMPLIANT'?'✅':d.compliance_status==='MARGINAL'?'⚠️':'❌';
+  cb.className=`cbadge ${bc}`;cb.innerHTML=`${bi} ${d.compliance_status}`;
+  const uc={IMMEDIATE:'#ef4444',WITHIN_3_MONTHS:'#f7c948',ROUTINE:'#10b981'};
+  const ms=[
+    {l:'Luminance Index',v:`${d.overall_luminance_index}%`,s:'Surface brightness',bg:'rgba(78,205,196,.1)',bd:'rgba(78,205,196,.3)',c:'var(--c3)'},
+    {l:'Fading Level',v:`${d.fading_percentage}%`,s:'Degradation',bg:`rgba(${d.fading_percentage>40?'239,68,68':'247,201,72'},.1)`,bd:`rgba(${d.fading_percentage>40?'239,68,68':'247,201,72'},.3)`,c:d.fading_percentage>40?'#ef4444':'var(--c2)'},
+    {l:'Visibility',v:`${d.visibility_distance_m}m`,s:'Night sightline',bg:'rgba(59,130,246,.1)',bd:'rgba(59,130,246,.3)',c:'var(--c5)'},
+    {l:'Urgency',v:d.maintenance_urgency.replace(/_/g,' '),s:'Action needed',bg:`rgba(${d.maintenance_urgency==='IMMEDIATE'?'239,68,68':'16,185,129'},.1)`,bd:`rgba(${d.maintenance_urgency==='IMMEDIATE'?'239,68,68':'16,185,129'},.3)`,c:uc[d.maintenance_urgency]||'var(--c6)'}
+  ];
+  document.getElementById('mgrid').innerHTML=ms.map(m=>`<div class="mcard" style="background:${m.bg};border-color:${m.bd}"><div class="mlabel">${m.l}</div><div class="mval" style="color:${m.c}">${m.v}</div><div class="msub">${m.s}</div></div>`).join('');
+  const ic={road_sign:'🪧',pavement_marking:'🛣️',road_stud:'💡',delineator:'🔶',lane_line:'📏'};
+  const sc={PASS:'#10b981',FAIL:'#ef4444',MARGINAL:'#f7c948'};
+  document.getElementById('dlist').innerHTML=(d.elements_detected||[]).map(e=>`<div class="ditem"><div class="dleft"><span class="dicon">${ic[e.type]||'📍'}</span><div><div class="dname">${e.name}</div><div class="dtype">${e.condition}</div></div></div><div><div class="dscore" style="color:${sc[e.status]}">${e.estimated_score} mcd</div><div class="dstatus" style="color:${sc[e.status]}">${e.status}</div></div></div>`).join('');
+  document.getElementById('aitext').textContent=d.ai_assessment;
+  const rc=['background:linear-gradient(135deg,var(--c1),var(--c2))','background:linear-gradient(135deg,var(--c3),var(--c5))','background:linear-gradient(135deg,var(--c4),var(--c5))'];
+  document.getElementById('rlist').innerHTML=(d.recommendations||[]).map((r,i)=>`<div class="ritem"><div class="rnum" style="${rc[i]||rc[0]}">${i+1}</div><div>${r}</div></div>`).join('');
+}
+function animN(el,f,t,d){const s=performance.now();const u=n=>{const p=Math.min((n-s)/d,1);el.textContent=Math.round(f+(t-f)*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(u)};requestAnimationFrame(u);}
+
+// ── REPORT ──
+function genReport(){
+  if(!aResult)return;const d=aResult;
+  const img=document.getElementById('prev-img').src;
+  const conds=[document.getElementById('lc'),document.getElementById('wc'),document.getElementById('ls'),document.getElementById('rt')].map(s=>s.options[s.selectedIndex].text).join(' · ');
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ReflectAI Report</title>
+  <style>body{font-family:Arial,sans-serif;max-width:820px;margin:40px auto;color:#222;padding:20px;line-height:1.5}
+  h1{color:#003366;border-bottom:4px solid #ff6b35;padding-bottom:12px}h2{color:#003366;margin-top:26px;border-left:4px solid #4ecdc4;padding-left:10px;font-size:16px}
+  .meta{color:#666;font-size:13px;margin:4px 0 18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+  .box{background:#f8faff;border:2px solid #e2e8f0;padding:13px;border-radius:10px}.box label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#888;font-weight:700}
+  .box .val{font-size:22px;font-weight:900;margin-top:4px;font-family:monospace}
+  table{width:100%;border-collapse:collapse;margin:10px 0}th{background:#003366;color:white;padding:9px 13px;text-align:left;font-size:13px}
+  td{padding:9px 13px;border-bottom:1px solid #eee;font-size:13px}tr:nth-child(even) td{background:#f9fbff}
+  .pass{color:#059669;font-weight:800}.fail{color:#dc2626;font-weight:800}.marginal{color:#d97706;font-weight:800}
+  .reco{background:#fff7ed;border-left:4px solid #ff6b35;padding:10px 14px;margin:7px 0;border-radius:0 8px 8px 0;font-size:13px}
+  .assess{background:#eff6ff;border-left:4px solid #3b82f6;padding:13px;border-radius:0 8px 8px 0;font-size:14px}
+  img{max-width:100%;border-radius:10px;border:2px solid #e2e8f0;margin:12px 0}
+  .badge{display:inline-block;padding:6px 18px;border-radius:30px;font-weight:800;font-size:14px;letter-spacing:1px;color:white}
+  .bp{background:#059669}.bf{background:#dc2626}.bw{background:#d97706}
+  .footer{margin-top:38px;border-top:2px solid #eee;padding-top:13px;font-size:11px;color:#999}
+  @media print{button{display:none}}</style></head><body>
+  <h1>🔆 ReflectAI — Retroreflectivity Report</h1>
+  <p class="meta">Generated: ${new Date().toLocaleString()} | NHAI 6th Innovation Hackathon 2026</p>
+  <img src="${img}" alt="Road Image">
+  <p><b>Conditions:</b> ${conds}</p>
+  <div class="grid">
+    <div class="box"><label>Overall Score</label><div class="val">${d.overall_score} mcd/lx/m²</div></div>
+    <div class="box"><label>Compliance</label><div class="val"><span class="badge ${d.compliance_status==='COMPLIANT'?'bp':d.compliance_status==='MARGINAL'?'bw':'bf'}">${d.compliance_status}</span></div></div>
+    <div class="box"><label>Luminance Index</label><div class="val">${d.overall_luminance_index}%</div></div>
+    <div class="box"><label>Fading Level</label><div class="val">${d.fading_percentage}%</div></div>
+    <div class="box"><label>Visibility Distance</label><div class="val">${d.visibility_distance_m} m</div></div>
+    <div class="box"><label>Maintenance Urgency</label><div class="val" style="font-size:16px">${d.maintenance_urgency}</div></div>
+  </div>
+  <h2>Detected Road Elements</h2>
+  <table><tr><th>Element</th><th>Type</th><th>Score (mcd/lx/m²)</th><th>Condition</th><th>Status</th></tr>
+  ${(d.elements_detected||[]).map(e=>`<tr><td>${e.name}</td><td>${e.type.replace(/_/g,' ')}</td><td><b>${e.estimated_score}</b></td><td>${e.condition}</td><td class="${e.status==='PASS'?'pass':e.status==='FAIL'?'fail':'marginal'}">${e.status}</td></tr>`).join('')}
+  </table>
+  <h2>AI Technical Assessment</h2><div class="assess">${d.ai_assessment}</div>
+  <h2>Recommendations</h2>${(d.recommendations||[]).map((r,i)=>`<div class="reco"><b>${i+1}.</b> ${r}</div>`).join('')}
+  <h2>IRC Standards Reference Datasheet</h2>
+  <table><tr><th>IRC/MoRTH Standard</th><th>Element Type</th><th>Min. Value (mcd/lx/m²)</th><th>Condition</th></tr>
+  <tr><td>IRC 67</td><td>Traffic Signs — Type I (Local Roads)</td><td>70</td><td>Dry, Daytime</td></tr>
+  <tr><td>IRC 67</td><td>Traffic Signs — Type II (Highways)</td><td>150</td><td>Dry, Daytime</td></tr>
+  <tr><td>IRC 67</td><td>Traffic Signs — Type III (Expressways)</td><td>250</td><td>Dry, Daytime</td></tr>
+  <tr><td>IRC 35</td><td>White Pavement Markings (Lane Lines)</td><td>150</td><td>Dry, Post-installation</td></tr>
+  <tr><td>IRC 35</td><td>White Pavement Markings (In Service)</td><td>100</td><td>Dry</td></tr>
+  <tr><td>IRC 35</td><td>Yellow Pavement Markings</td><td>100</td><td>Dry, Post-installation</td></tr>
+  <tr><td>IRC 35</td><td>Yellow Pavement Markings (In Service)</td><td>70</td><td>Dry</td></tr>
+  <tr><td>MoRTH</td><td>Road Studs — White (Retroreflective)</td><td>300</td><td>Dry, Both directions</td></tr>
+  <tr><td>MoRTH</td><td>Road Studs — Yellow (Retroreflective)</td><td>200</td><td>Dry, Both directions</td></tr>
+  <tr><td>MoRTH</td><td>Delineators / Chevron Markers</td><td>150</td><td>Dry, Night</td></tr>
+  <tr><td>IRC 67 (Wet)</td><td>Traffic Signs — All Types (Wet Night)</td><td>25</td><td>Wet, Night-time</td></tr>
+  <tr><td>IRC 35 (Wet)</td><td>Pavement Markings (Wet Night)</td><td>35</td><td>Wet, Night-time</td></tr></table>
+  <div class="footer">ReflectAI — Built for NHAI 6th Innovation Hackathon 2026. Verify with IRC-calibrated instruments for official compliance.</div>
+  <br><button onclick="window.print()" style="padding:12px 28px;background:#003366;color:white;border:none;border-radius:8px;font-size:14px;cursor:pointer;font-weight:700">🖨️ Print / Save PDF</button>
+  </body></html>`);w.document.close();
+}
+</script>
+</body>
+</html>
